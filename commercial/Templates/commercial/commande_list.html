@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}Liste des Commandes{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+
+  <div class="hero">
+    <div class="hero-row">
+      <div>
+        <h1 class="hero-title"><i class="fa-solid fa-file-invoice"></i> Gestion des Commandes</h1>
+        <div class="hero-subtitle">
+          Suivez l'état des commandes et gérez les actions selon votre rôle.
+        </div>
+      </div>
+
+      {% if user.role == 'commercial' %}
+      <a href="{% url 'commercial:commande_create' %}" class="btn-add">
+        <i class="fa-solid fa-plus"></i> Nouvelle commande
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th><i class="fa-solid fa-hashtag"></i> ID</th>
+            <th><i class="fa-solid fa-user"></i> Client</th>
+            <th><i class="fa-solid fa-calendar-days"></i> Date</th>
+            <th><i class="fa-solid fa-circle-dot"></i> Statut</th>
+            <th><i class="fa-solid fa-money-bill-wave"></i> Total</th>
+            <th class="text-center"><i class="fa-solid fa-gears"></i> Actions</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for commande in commandes %}
+          <tr>
+            <td>{{ commande.pk }}</td>
+            <td>
+              <div class="cell-main">
+                <span class="avatar"><i class="fa-solid fa-user"></i></span>
+                <div class="cell-title">
+                  {{ commande.client.raison_sociale }}
+                </div>
+              </div>
+            </td>
+
+            <td>{{ commande.date_commande|date:"d/m/Y" }}</td>
+
+            <td>
+              {% if commande.statut == 'brouillon' %}
+                <span class="badge gray">Brouillon</span>
+              {% elif commande.statut == 'préparée' %}
+                <span class="badge yellow">Préparée</span>
+              {% elif commande.statut == 'confirmée' %}
+                <span class="badge blue">Confirmée</span>
+              {% elif commande.statut == 'validée' %}
+                <span class="badge green">Validée</span>
+              {% else %}
+                <span class="badge blue">{{ commande.statut }}</span>
+              {% endif %}
+
+              {% if commande.statut_demande %}
+                <div><span class="badge yellow">Attente: {{ commande.statut_demande }}</span></div>
+              {% endif %}
+            </td>
+
+            <td><strong>{{ commande.total_commande_ht }} UM</strong></td>
+
+            <td>
+              <div class="actions">
+                <a class="icon-btn info" href="{% url 'commercial:commande_detail' commande.pk %}" title="Voir">
+                  <i class="fa-solid fa-eye"></i>
+                </a>
+
+                {% if user.role == 'commercial' %}
+                  {% if commande.statut == 'brouillon' or commande.statut == 'confirmée' or commande.statut == 'préparée' %}
+                    <a class="icon-btn edit" href="{% url 'commercial:commande_update' commande.pk %}" title="Modifier / Demander un statut">
+                      <i class="fa-solid fa-pen"></i>
+                    </a>
+                  {% endif %}
+                {% endif %}
+
+                {% if user.role == 'commercial' and commande.statut == 'brouillon' %}
+                  <a class="icon-btn delete" href="{% url 'commercial:commande_delete' commande.pk %}"
+                     title="Supprimer" data-confirm="Supprimer cette commande ? Cette action est irreversible.">
+                    <i class="fa-solid fa-trash"></i>
+                  </a>
+                {% endif %}
+
+                {# ✅ COMPTABLE : Valider uniquement si confirmée (demande ou statut direct) #}
+                {% if user.role == 'comptable' or user.is_superuser %}
+                  {% if commande.statut_demande == 'confirmée' or commande.statut == 'confirmée' %}
+                    <a class="icon-btn success" href="{% url 'commercial:commande_valider' commande.pk %}" title="Valider"
+                       data-confirm="Valider cette commande ?">
+                      <i class="fa-solid fa-check"></i>
+                    </a>
+                  {% endif %}
+                {% endif %}
+
+              </div>
+            </td>
+          </tr>
+
+          {% empty %}
+          <tr>
+            <td colspan="6" class="table-empty">
+              Aucune commande trouvée.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if is_paginated %}
+  <div class="pagination">
+
+    {% if page_obj.has_previous %}
+      <a class="page-pill"
+         href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}page={{ page_obj.previous_page_number }}">
+        <i class="fa-solid fa-angle-left"></i> Précédent
+      </a>
+    {% else %}
+      <span class="page-pill disabled">
+        <i class="fa-solid fa-angle-left"></i> Précédent
+      </span>
+    {% endif %}
+
+    <div>
+      <div class="pages">
+        <a class="page-pill {% if page_obj.number == 1 %}active{% endif %}"
+           href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}page=1">1</a>
+
+        {% if page_obj.number|add:'-2' > 2 %}
+          <span class="page-pill disabled">…</span>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+          {% if num != 1 and num != page_obj.paginator.num_pages %}
+            {% if num >= page_obj.number|add:'-1' and num <= page_obj.number|add:'1' %}
+              <a class="page-pill {% if page_obj.number == num %}active{% endif %}"
+                 href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}page={{ num }}">
+                {{ num }}
+              </a>
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+
+        {% if page_obj.number|add:'2' < page_obj.paginator.num_pages %}
+          <span class="page-pill disabled">…</span>
+        {% endif %}
+
+        {% if page_obj.paginator.num_pages > 1 %}
+          <a class="page-pill {% if page_obj.number == page_obj.paginator.num_pages %}active{% endif %}"
+             href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}page={{ page_obj.paginator.num_pages }}">
+            {{ page_obj.paginator.num_pages }}
+          </a>
+        {% endif %}
+      </div>
+
+      <div class="page-info">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</div>
+    </div>
+
+    {% if page_obj.has_next %}
+      <a class="page-pill"
+         href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}page={{ page_obj.next_page_number }}">
+        Suivant <i class="fa-solid fa-angle-right"></i>
+      </a>
+    {% else %}
+      <span class="page-pill disabled">
+        Suivant <i class="fa-solid fa-angle-right"></i>
+      </span>
+    {% endif %}
+
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

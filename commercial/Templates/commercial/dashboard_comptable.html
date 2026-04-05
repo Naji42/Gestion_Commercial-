@@ -1,0 +1,212 @@
+{# templates/commercial/dashboard_comptable.html #}
+{% extends "base.html" %}
+
+{% block title %}Dashboard Comptable{% endblock %}
+
+{% block content %}
+<div class="dash-wrap">
+
+  <div class="dash-hero">
+    <h1><i class="fa-solid fa-file-invoice-dollar"></i> Dashboard Comptable</h1>
+    <p>
+      Bienvenue <strong>{{ user.get_full_name|default:user.username }}</strong> — rôle : <strong>Comptable</strong>
+    </p>
+  </div>
+
+  {# ===================== KPI ===================== #}
+  <div class="kpi-grid">
+    <div class="kpi yellow">
+      <div class="meta">
+        <div class="label">À valider</div>
+        <div class="value">{{ nb_a_valider|default:"0" }}</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-hourglass-half"></i></div>
+    </div>
+
+    <div class="kpi green">
+      <div class="meta">
+        <div class="label">Validées</div>
+        <div class="value">{{ nb_validees|default:"0" }}</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-check"></i></div>
+    </div>
+
+    <div class="kpi blue">
+      <div class="meta">
+        <div class="label">CA validé</div>
+        <div class="value">{{ ca_valide|default:"0" }} UM</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-sack-dollar"></i></div>
+    </div>
+
+    <div class="kpi red">
+      <div class="meta">
+        <div class="label">CA en attente</div>
+        <div class="value">{{ ca_en_attente|default:"0" }} UM</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+    </div>
+  </div>
+
+  {# ===================== TABLE: A VALIDER (PAGINÉ) ===================== #}
+  <div class="card">
+    <div class="card-head">
+      <span><i class="fa-solid fa-list-check"></i> Commandes à valider</span>
+      <a class="btn-secondary" href="{% url 'commercial:commande_list' %}">
+        <i class="fa-solid fa-list"></i> Toutes les commandes
+      </a>
+    </div>
+
+    <div class="card-body flush">
+      <div class="table-card table-flat">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th><i class="fa-solid fa-hashtag"></i> ID</th>
+                <th><i class="fa-solid fa-user"></i> Client</th>
+                <th><i class="fa-solid fa-calendar-days"></i> Date</th>
+                <th><i class="fa-solid fa-money-bill-wave"></i> Total</th>
+                <th><i class="fa-solid fa-circle-dot"></i> Statut</th>
+                <th class="text-center"><i class="fa-solid fa-gears"></i> Actions</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {# ✅ commandes_a_valider = page_obj (Paginator) => affiche 5 par page, pas seulement 5 au total #}
+              {% for c in commandes_a_valider %}
+                <tr>
+                  <td>#{{ c.id }}</td>
+
+                  <td>
+                    <div class="cell-main">
+                      <span class="avatar"><i class="fa-solid fa-user"></i></span>
+                      <div class="cell-title">{{ c.client.raison_sociale }}</div>
+                    </div>
+                  </td>
+
+                  <td>{{ c.date_commande|date:"d/m/Y" }}</td>
+
+                  <td><strong>{{ c.total_commande_ht }} UM</strong></td>
+
+                  <td>
+                    {% if c.statut_demande %}
+                      {# Demande du commercial : le comptable doit valider #}
+                      {% if c.statut_demande == 'confirmée' %}
+                        <span class="badge yellow">Confirmée</span>
+                      {% elif c.statut_demande == 'préparée' %}
+                        <span class="badge yellow">Préparée</span>
+                      {% else %}
+                        <span class="badge gray">{{ c.statut_demande }}</span>
+                      {% endif %}
+                      <div class="muted" style="font-size:.85em; margin-top:4px;">
+                        Actuel : {{ c.statut }}
+                      </div>
+                    {% else %}
+                      {# Pas de statut_demande : statut réel #}
+                      {% if c.statut == 'confirmée' %}
+                        <span class="badge yellow">Confirmée</span>
+                      {% elif c.statut == 'préparée' %}
+                        <span class="badge yellow">Préparée</span>
+                      {% else %}
+                        <span class="badge gray">{{ c.statut }}</span>
+                      {% endif %}
+                    {% endif %}
+                  </td>
+
+                  <td>
+                    <div class="actions">
+                      <a class="icon-btn info" href="{% url 'commercial:commande_detail' c.id %}" title="Voir">
+                        <i class="fa-solid fa-eye"></i>
+                      </a>
+
+                      <form method="post"
+                            action="{% url 'commercial:commande_valider' c.id %}"
+                            class="js-confirm"
+                            style="display:inline;"
+                            data-confirm="{% if c.statut_demande %}
+                              Valider la demande « {{ c.statut_demande }} » pour la commande #{{ c.id }} ?
+                            {% else %}
+                              Valider la commande #{{ c.id }} ? Elle passera au statut « validée ».
+                            {% endif %}">
+                        {% csrf_token %}
+                        <button type="submit" class="icon-btn success" title="Valider" style="cursor:pointer;">
+                          <i class="fa-solid fa-check"></i>
+                        </button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+
+              {% empty %}
+                <tr>
+                  <td colspan="6" class="table-empty">
+                    Aucune commande à valider.
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ===================== PAGINATION (DÉTACHÉE SOUS LE TABLEAU) ===================== #}
+ 
+  {% if is_paginated %}
+    <div class="pagination">
+
+      {# Précédent #}
+      {% if page_obj.has_previous %}
+        <a class="page-pill" href="?page={{ page_obj.previous_page_number }}">
+          <i class="fa-solid fa-angle-left"></i> Précédent
+        </a>
+      {% else %}
+        <span class="page-pill disabled">
+          <i class="fa-solid fa-angle-left"></i> Précédent
+        </span>
+      {% endif %}
+
+      {# Pages + Page x / y #}
+      <div>
+        <div class="pages">
+          {% for num in page_obj.paginator.page_range %}
+
+            {% if num == page_obj.number %}
+              <span class="page-pill active">{{ num }}</span>
+
+            {% elif num >= page_obj.number|add:'-2' and num <= page_obj.number|add:'2' %}
+              <a class="page-pill" href="?page={{ num }}">{{ num }}</a>
+
+            {% elif num == 1 or num == page_obj.paginator.num_pages %}
+              <a class="page-pill" href="?page={{ num }}">{{ num }}</a>
+
+            {% elif num == page_obj.number|add:'-3' or num == page_obj.number|add:'3' %}
+              <span class="page-pill disabled">…</span>
+
+            {% endif %}
+
+          {% endfor %}
+        </div>
+
+        <div class="page-info">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</div>
+      </div>
+
+      {# Suivant #}
+      {% if page_obj.has_next %}
+        <a class="page-pill" href="?page={{ page_obj.next_page_number }}">
+          Suivant <i class="fa-solid fa-angle-right"></i>
+        </a>
+      {% else %}
+        <span class="page-pill disabled">
+          Suivant <i class="fa-solid fa-angle-right"></i>
+        </span>
+      {% endif %}
+
+    </div>
+  {% endif %}
+
+ </div>
+{% endblock %}

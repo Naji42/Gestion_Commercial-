@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Client : {{ client.raison_sociale }}{% endblock %}
+
+{% block content %}
+
+<div class="detail-wrap">
+
+  <div class="detail-hero">
+    <div class="row">
+      <div>
+        <h1><i class="fa-solid fa-user"></i> {{ client.raison_sociale }}</h1>
+        <p>Fiche client — informations principales</p>
+      </div>
+
+      <div class="btn-row">
+        <a class="btn-secondary" href="{% url 'commercial:client_list' %}">
+          <i class="fa-solid fa-arrow-left"></i> Retour
+        </a>
+        <a class="btn-primary" href="{% url 'commercial:client_update' client.pk %}">
+          <i class="fa-solid fa-pen-to-square"></i> Modifier
+        </a>
+        <a class="btn-danger" href="{% url 'commercial:client_delete' client.pk %}">
+          <i class="fa-solid fa-trash"></i> Supprimer
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span><i class="fa-solid fa-id-card"></i> Informations</span>
+      <span class="badge gray">ID #{{ client.id }}</span>
+    </div>
+    <div class="card-body">
+      <div class="kv">
+        <div class="kv-row">
+          <div class="kv-key"><i class="fa-solid fa-envelope"></i> Email</div>
+          <div class="kv-val">{{ client.email|default:"—" }}</div>
+        </div>
+        <div class="kv-row">
+          <div class="kv-key"><i class="fa-solid fa-city"></i> Ville</div>
+          <div class="kv-val">{{ client.ville|default:"—" }}</div>
+        </div>
+        <div class="kv-row">
+          <div class="kv-key"><i class="fa-solid fa-location-dot"></i> Adresse</div>
+          <div class="kv-val">{{ client.adresse|default:"—" }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,675 @@
+{% extends "base.html" %}
+
+{% block title %}{% if commande %}Modifier Commande #{{ commande.pk }}{% else %}Nouvelle Commande{% endif %}{% endblock %}
+
+{% block content %}
+<div class="form-wrap">
+
+  <div class="form-hero">
+    <div class="row">
+      <div>
+        <h1><i class="fa-solid fa-file-invoice"></i>
+          {% if commande %}Modifier la commande #{{ commande.pk }}{% else %}Créer une commande{% endif %}
+        </h1>
+        <p>Ajoutez les produits, ajustez les quantités, puis enregistrez.</p>
+      </div>
+
+      <a class="btn-secondary" href="{% url 'commercial:commande_list' %}">
+        <i class="fa-solid fa-arrow-left"></i> Retour
+      </a>
+    </div>
+  </div>
+
+  <form method="post">
+    {% csrf_token %}
+
+    {# Non-field errors (ex: validations globales) #}
+    {% if form.non_field_errors %}
+    <div class="alert alert-error">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+      <div class="text">
+        <div class="title">Erreur</div>
+        <p class="msg">{{ form.non_field_errors|striptags }}</p>
+      </div>
+    </div>
+    {% endif %}
+
+    {# Formset global errors (ex: stock insuffisant) #}
+    {% if formset.non_form_errors %}
+    <div class="alert alert-error">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+      <div class="text">
+        <div class="title">Erreur (lignes de commande)</div>
+        <p class="msg">{{ formset.non_form_errors|striptags }}</p>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if form.errors or formset.errors %}
+    <div class="alert alert-error">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+      <div class="text">
+        <div class="title">Erreur de validation</div>
+        <p class="msg">Vérifiez les champs (stock/quantités) puis réessayez.</p>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Informations commande -->
+    <div class="form-card">
+      <div class="head">
+        <div class="title"><i class="fa-solid fa-circle-info"></i> Informations commande</div>
+      </div>
+
+      <div class="body">
+        <div class="form-grid">
+          {% for field in form %}
+            <div class="field">
+              {{ field.label_tag }}
+              {{ field }}
+              {% if field.errors %}<div class="errors">{{ field.errors }}</div>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Lignes commande -->
+    <div class="form-card" id="formset-card">
+      <div class="head">
+        <div class="title"><i class="fa-solid fa-cart-shopping"></i> Détails des produits</div>
+        <button type="button" class="icon-mini add" id="add-item" title="Ajouter une ligne">
+          <i class="fa-solid fa-plus"></i>
+        </button>
+      </div>
+
+      <div class="body">
+        {{ formset.management_form }}
+
+        <div style="overflow-x:auto;">
+          <table class="formset-table" id="line-items"
+                 data-produit-url="{% url 'commercial:get_produit_data' 0 %}"
+                 data-produits-url="{% url 'commercial:produits_list_data' %}"
+                 data-create-produit-url="{% url \'commercial:produit_create_data\' %}">
+            <thead>
+              <tr>
+                <th style="width:42%;">Produit</th>
+                <th style="width:14%;">Quantité</th>
+                <th style="width:18%;">Prix unitaire</th>
+                <th style="width:18%;">Sous-total</th>
+                <th style="width:8%;" class="text-center">Suppr.</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ligne_form in formset %}
+              <tr class="line-item-form">
+                {% for hidden in ligne_form.hidden_fields %}
+                  {{ hidden }}
+                {% endfor %}
+                <td>
+                  {{ ligne_form.produit }}
+                  <div class="stock-hint muted" data-stock-hint>Stock disponible : —</div>
+                  {% if ligne_form.produit.errors %}<div class="errors">{{ ligne_form.produit.errors }}</div>{% endif %}
+                </td>
+                <td>
+                  {{ ligne_form.quantite }}
+                  {% if ligne_form.quantite.errors %}<div class="errors">{{ ligne_form.quantite.errors }}</div>{% endif %}
+                </td>
+                <td>
+                  {{ ligne_form.prix }}
+                  {% if ligne_form.prix.errors %}<div class="errors">{{ ligne_form.prix.errors }}</div>{% endif %}
+                </td>
+                <td class="subtotal-cell money">
+                  {% if ligne_form.instance.pk %}
+                    {{ ligne_form.instance.total_ligne|floatformat:2 }} UM
+                  {% else %}
+                    0.00 UM
+                  {% endif %}
+                </td>
+                <td class="text-center">
+                  {{ ligne_form.DELETE }}
+                  <button type="button" class="icon-mini danger remove-line" title="Supprimer">
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grand-total">
+        <span><i class="fa-solid fa-receipt"></i> TOTAL COMMANDE</span>
+        <span class="value" id="grand-total">0.00 UM</span>
+      </div>
+
+      <div class="form-actions left">
+        <button type="button" class="btn-secondary" id="add-item-btn">
+          <i class="fa-solid fa-plus"></i> Ajouter un produit
+        </button>
+        <button type="button" class="btn-secondary" id="open-produit-modal">
+          <i class="fa-solid fa-square-plus"></i> Nouveau produit
+        </button>
+        <button type="button" class="btn-secondary" id="refresh-produits">
+          <i class="fa-solid fa-rotate"></i> Actualiser produits
+        </button>
+        <span class="muted">Astuce : sélectionnez un produit pour remplir automatiquement le prix.</span>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary">
+        <i class="fa-solid fa-floppy-disk"></i>
+        {% if commande %}Mettre à jour{% else %}Enregistrer{% endif %}
+      </button>
+      <a href="{% url 'commercial:commande_list' %}" class="btn-secondary">Annuler</a>
+    </div>
+
+  </form>
+</div>
+
+
+<!-- Modal: Ajouter un produit (sans quitter la page) -->
+<div class="modal" id="produit-modal" aria-hidden="true">
+  <div class="modal-backdrop" data-close-modal></div>
+
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="produit-modal-title">
+    <div class="modal-head">
+      <div class="modal-title" id="produit-modal-title">
+        <i class="fa-solid fa-square-plus"></i> Nouveau produit
+      </div>
+      <button type="button" class="icon-mini danger" data-close-modal title="Fermer">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <form id="produit-modal-form" autocomplete="off">
+      <div class="modal-body">
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="pm-nom">Nom du produit</label>
+            <input id="pm-nom" name="nom" type="text" required placeholder="Ex: Clavier HP" />
+          </div>
+
+          <div class="field">
+            <label for="pm-categorie">Catégorie</label>
+            <input id="pm-categorie" name="categorie" type="text" required placeholder="Ex: Informatique" />
+          </div>
+
+          <div class="field">
+            <label for="pm-prix">Prix unitaire</label>
+            <input id="pm-prix" name="prix_unitaire" type="number" step="0.01" required placeholder="0.00" />
+          </div>
+
+          <div class="field">
+            <label for="pm-stock">Stock initial</label>
+            <input id="pm-stock" name="stock_disponible" type="number" min="0" required value="0" />
+          </div>
+        </div>
+
+        <div class="alert alert-error modal-error" id="produit-modal-error" style="display:none;">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <div class="text">
+            <div class="title">Erreur</div>
+            <p class="msg" id="produit-modal-error-text"></p>
+          </div>
+        </div>
+
+        <div class="muted" style="margin-top:.75rem;">
+          Après l’ajout, le produit sera automatiquement disponible dans la liste.
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" data-close-modal>Annuler</button>
+        <button type="submit" class="btn-primary" id="produit-modal-submit">
+          <i class="fa-solid fa-check"></i> Ajouter
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function(){
+  const table = document.getElementById('line-items');
+  if (!table) return;
+
+  const tbody = table.querySelector('tbody');
+  const produitUrlTemplate = table.dataset.produitUrl; // .../produit-data/0/
+  const produitsUrl = table.dataset.produitsUrl; // .../api/produits/
+  const createProduitUrl = table.dataset.createProduitUrl; // .../api/produits/create/
+  const totalFormsInput = document.getElementById('id_lignecommande_set-TOTAL_FORMS');
+
+  // ===================== Modal "Nouveau produit" =====================
+  const modal = document.getElementById('produit-modal');
+  const openModalBtn = document.getElementById('open-produit-modal');
+  const modalForm = document.getElementById('produit-modal-form');
+  const modalError = document.getElementById('produit-modal-error');
+  const modalErrorText = document.getElementById('produit-modal-error-text');
+  const modalSubmitBtn = document.getElementById('produit-modal-submit');
+
+  let lastFocusedSelect = null;
+
+  // Track last focused product select (so we can auto-select newly created product)
+  table.addEventListener('focusin', (e) => {
+    const sel = e.target.closest('select[name$="-produit"]');
+    if (sel) lastFocusedSelect = sel;
+  });
+
+  function getCookie(name) {
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) return parts.pop().split(';').shift();
+  }
+
+  function showModalError(msg){
+    if (!modalError || !modalErrorText) return;
+    modalErrorText.textContent = msg || 'Erreur inconnue.';
+    modalError.style.display = '';
+  }
+
+  function clearModalError(){
+    if (!modalError) return;
+    modalError.style.display = 'none';
+    if (modalErrorText) modalErrorText.textContent = '';
+  }
+
+  function openProduitModal(){
+    if (!modal) return;
+    clearModalError();
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+
+    // Focus first input
+    const first = modal.querySelector('input[name="nom"]');
+    if (first) setTimeout(() => first.focus(), 50);
+  }
+
+  function closeProduitModal(){
+    if (!modal) return;
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('modal-open');
+    clearModalError();
+  }
+
+  // Open
+  if (openModalBtn){
+    openModalBtn.addEventListener('click', openProduitModal);
+  }
+
+  // Close (buttons/backdrop)
+  document.addEventListener('click', (e) => {
+    if (!modal || !modal.classList.contains('open')) return;
+    const closeEl = e.target.closest('[data-close-modal]');
+    if (closeEl) closeProduitModal();
+  });
+
+  // Close (ESC)
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal && modal.classList.contains('open')) {
+      closeProduitModal();
+    }
+  });
+
+  async function createProduitFromModal(){
+    if (!createProduitUrl) {
+      showModalError("URL de création produit manquante.");
+      return;
+    }
+
+    const fd = new FormData(modalForm);
+    // Quick validation client-side
+    if (!fd.get('nom') || !fd.get('categorie') || !fd.get('prix_unitaire')) {
+      showModalError("Veuillez remplir tous les champs.");
+      return;
+    }
+
+    modalSubmitBtn?.setAttribute('disabled', 'disabled');
+
+    try{
+      const resp = await fetch(createProduitUrl, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': getCookie('csrftoken') || ''
+        },
+        body: fd
+      });
+
+      const data = await resp.json();
+
+      if (!resp.ok){
+        // Show first error
+        if (data && data.errors){
+          const fields = Object.keys(data.errors);
+          if (fields.length){
+            const f = fields[0];
+            const msg = (data.errors[f] && data.errors[f][0]) ? data.errors[f][0] : 'Erreur de validation.';
+            showModalError(`${f} : ${msg}`);
+          } else {
+            showModalError("Erreur de validation.");
+          }
+        } else if (data && data.error){
+          showModalError(data.error);
+        } else {
+          showModalError("Impossible de créer le produit.");
+        }
+        return;
+      }
+
+      // Success -> add option to all selects and select it where it makes sense
+      if (data && data.id){
+        tbody.querySelectorAll('tr.line-item-form').forEach(row => {
+          if (row.style.display === 'none') return;
+          const {select} = getRowInputs(row);
+          if (!select) return;
+
+          // Avoid duplicates
+          if (!Array.from(select.options).some(o => o.value === String(data.id))){
+            select.add(new Option(data.nom, data.id));
+          }
+        });
+
+        // Choose target select: last focused, else last visible row select
+        let target = lastFocusedSelect;
+        if (!target || !document.body.contains(target)){
+          const visibleRows = Array.from(tbody.querySelectorAll('tr.line-item-form')).filter(r => r.style.display !== 'none');
+          const lastRow = visibleRows[visibleRows.length - 1];
+          target = lastRow ? getRowInputs(lastRow).select : null;
+        }
+
+        if (target){
+          target.value = String(data.id);
+          target.dispatchEvent(new Event('change', {bubbles:true}));
+        }
+
+        // Reset modal
+        modalForm.reset();
+        // default stock to 0
+        const stockInput = modalForm.querySelector('input[name="stock_disponible"]');
+        if (stockInput) stockInput.value = 0;
+
+        closeProduitModal();
+      } else {
+        showModalError("Produit créé, لكن réponse غير كاملة.");
+      }
+
+    } catch(err){
+      showModalError("Erreur réseau أثناء إنشاء المنتج.");
+    } finally {
+      modalSubmitBtn?.removeAttribute('disabled');
+    }
+  }
+
+  if (modalForm){
+    modalForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      clearModalError();
+      createProduitFromModal();
+    });
+  }
+
+  function parseMoney(text){
+    if (!text) return 0;
+    return parseFloat(String(text).replace('UM','').replace(',', '.').trim()) || 0;
+  }
+
+  function formatMoney(v){
+    return (v||0).toFixed(2) + ' UM';
+  }
+
+  function escapeHtml(str){
+    return String(str)
+      .replaceAll('&','&amp;')
+      .replaceAll('<','&lt;')
+      .replaceAll('>','&gt;')
+      .replaceAll('"','&quot;')
+      .replaceAll("'",'&#039;');
+  }
+
+  function getRowInputs(row){
+    return {
+      select: row.querySelector('select[name$="-produit"]'),
+      qty: row.querySelector('input[name$="-quantite"]'),
+      price: row.querySelector('input[name$="-prix"]'),
+      id: row.querySelector('input[name$="-id"]'),
+      del: row.querySelector('input[name$="-DELETE"]'),
+      subtotalCell: row.querySelector('.subtotal-cell'),
+      stockHint: row.querySelector('[data-stock-hint]'),
+    };
+  }
+
+  function updateStockHint(row, stock){
+    const {stockHint} = getRowInputs(row);
+    if (!stockHint) return;
+    const s = (stock === null || typeof stock === 'undefined') ? null : parseInt(stock, 10);
+
+    stockHint.classList.remove('ok','low','zero');
+    if (s === null || Number.isNaN(s)){
+      stockHint.textContent = 'Stock disponible : —';
+      return;
+    }
+    stockHint.textContent = `Stock disponible : ${s}`;
+    if (s <= 0) stockHint.classList.add('zero');
+    else if (s < 5) stockHint.classList.add('low');
+    else stockHint.classList.add('ok');
+  }
+
+  function updateSubtotal(row){
+    const {qty, price, subtotalCell} = getRowInputs(row);
+    const q = parseFloat(qty?.value) || 0;
+    const p = parseFloat(price?.value) || 0;
+    const st = q * p;
+    if (subtotalCell) subtotalCell.textContent = formatMoney(st);
+  }
+
+  function calculateTotal(){
+    let total = 0;
+    tbody.querySelectorAll('tr.line-item-form').forEach(row => {
+      if (row.style.display === 'none') return;
+      const {subtotalCell} = getRowInputs(row);
+      total += parseMoney(subtotalCell?.textContent);
+    });
+    document.getElementById('grand-total').textContent = formatMoney(total);
+  }
+
+  async function fillPriceFromProduit(row){
+    const {select, price} = getRowInputs(row);
+    if (!select || !price) return;
+    const id = select.value;
+    if (!id) return;
+
+    try {
+      const url = produitUrlTemplate.replace('/0/', `/${id}/`);
+      const resp = await fetch(url);
+      const data = await resp.json();
+      if (data && typeof data.prix_unitaire !== 'undefined') {
+        price.value = parseFloat(data.prix_unitaire).toFixed(2);
+      }
+      if (data && typeof data.stock !== 'undefined') {
+        updateStockHint(row, data.stock);
+      } else {
+        updateStockHint(row, null);
+      }
+    } catch (e) {
+      // silent
+    }
+  }
+
+  async function refreshProduitOptions(){
+    if (!produitsUrl) return;
+    try {
+      const resp = await fetch(produitsUrl);
+      const data = await resp.json();
+      if (!data || !Array.isArray(data.produits)) return;
+
+      const baseOpt = '<option value="">---------</option>';
+      const opts = data.produits.map(p => `<option value="${p.id}">${escapeHtml(p.nom)}</option>`).join('');
+      const html = baseOpt + opts;
+
+      tbody.querySelectorAll('tr.line-item-form').forEach(row => {
+        if (row.style.display === 'none') return;
+        const {select} = getRowInputs(row);
+        if (!select) return;
+        const current = select.value;
+        select.innerHTML = html;
+        if (current) select.value = current;
+      });
+    } catch (e) {
+      // silent
+    }
+  }
+
+  function attachRowEvents(row){
+    const {select, qty, price} = getRowInputs(row);
+
+    if (select){
+      select.addEventListener('change', async () => {
+        await fillPriceFromProduit(row);
+        updateSubtotal(row);
+        calculateTotal();
+      });
+    }
+
+    if (qty){
+      qty.addEventListener('input', () => {
+        updateSubtotal(row);
+        calculateTotal();
+      });
+    }
+
+    if (price){
+      price.addEventListener('input', () => {
+        updateSubtotal(row);
+        calculateTotal();
+      });
+    }
+  }
+
+  function reindexForm(row, newIndex){
+    row.querySelectorAll('input, select, textarea, label').forEach(el => {
+      if (el.name){
+        el.name = el.name.replace(/lignecommande_set-\d+-/g, `lignecommande_set-${newIndex}-`);
+      }
+      if (el.id){
+        el.id = el.id.replace(/id_lignecommande_set-\d+-/g, `id_lignecommande_set-${newIndex}-`);
+      }
+      if (el.htmlFor){
+        el.htmlFor = el.htmlFor.replace(/id_lignecommande_set-\d+-/g, `id_lignecommande_set-${newIndex}-`);
+      }
+    });
+  }
+
+  function resetRowValues(row){
+    const {select, qty, price, id, del, subtotalCell} = getRowInputs(row);
+    if (id) id.value = '';
+    if (del) del.checked = false;
+    if (select) select.selectedIndex = 0;
+    if (qty) qty.value = 1;
+    if (price) price.value = '0.00';
+    if (subtotalCell) subtotalCell.textContent = formatMoney(0);
+    row.style.display = '';
+  }
+
+  function addNewRow(){
+    // Guard: do not add a new row if the last visible row has no product selected
+    const visibleRows = Array.from(tbody.querySelectorAll('tr.line-item-form')).filter(r => r.style.display !== 'none');
+    const lastRow = visibleRows[visibleRows.length - 1];
+    if (lastRow) {
+      const {select} = getRowInputs(lastRow);
+      if (select && !select.value) {
+        alert("Veuillez sélectionner un produit dans la dernière ligne avant d’ajouter une nouvelle ligne.");
+        select.focus();
+        return;
+      }
+    }
+    const rows = tbody.querySelectorAll('tr.line-item-form');
+    if (!rows.length) return;
+
+    const currentCount = parseInt(totalFormsInput.value || '0', 10);
+    const template = rows[rows.length - 1];
+    const clone = template.cloneNode(true);
+
+    reindexForm(clone, currentCount);
+    resetRowValues(clone);
+
+    // Remove previous listeners by replacing nodes (simple)
+    const newClone = clone.cloneNode(true);
+    tbody.appendChild(newClone);
+
+    totalFormsInput.value = currentCount + 1;
+
+    // Hide Django delete checkbox UI
+    const {del} = getRowInputs(newClone);
+    if (del){
+      del.style.display = 'none';
+    }
+
+    attachRowEvents(newClone);
+    calculateTotal();
+  }
+
+  function removeRow(row){
+    const {id, del} = getRowInputs(row);
+
+    // Keep at least one visible row
+    const visibleRows = Array.from(tbody.querySelectorAll('tr.line-item-form')).filter(r => r.style.display !== 'none');
+    if (visibleRows.length <= 1){
+      // just reset the row
+      resetRowValues(row);
+      calculateTotal();
+      return;
+    }
+
+    if (id && id.value && del){
+      del.checked = true;
+      row.style.display = 'none';
+    } else {
+      row.remove();
+      // total forms should decrease only if removed new row
+      // (Django is OK if TOTAL_FORMS stays higher, but keep it clean)
+      const currentCount = parseInt(totalFormsInput.value || '0', 10);
+      totalFormsInput.value = Math.max(0, currentCount - 1);
+    }
+    calculateTotal();
+  }
+
+  // Initialize
+  tbody.querySelectorAll('tr.line-item-form').forEach(row => {
+    const {del} = getRowInputs(row);
+    if (del){ del.style.display = 'none'; }
+    attachRowEvents(row);
+    updateSubtotal(row);
+    const {select} = getRowInputs(row);
+    if (select && select.value) {
+      // Fill price and stock hint for existing lines
+      fillPriceFromProduit(row);
+    } else {
+      updateStockHint(row, null);
+    }
+  });
+  calculateTotal();
+
+  // Buttons
+  const addBtn1 = document.getElementById('add-item');
+  const addBtn2 = document.getElementById('add-item-btn');
+  [addBtn1, addBtn2].forEach(btn => {
+    if (btn) btn.addEventListener('click', addNewRow);
+  });
+
+  const refreshBtn = document.getElementById('refresh-produits');
+  if (refreshBtn) refreshBtn.addEventListener('click', refreshProduitOptions);
+
+  tbody.addEventListener('click', (e) => {
+    const btn = e.target.closest('.remove-line');
+    if (!btn) return;
+    const row = btn.closest('tr.line-item-form');
+    if (row) removeRow(row);
+  });
+})();
+</script>
+{% endblock %}

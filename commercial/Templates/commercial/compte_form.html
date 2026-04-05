@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}{% if obj %}Modifier compte{% else %}Nouveau compte{% endif %}{% endblock %}
+
+{% block content %}
+<div class="form-wrap">
+
+  <div class="form-hero">
+    <div class="row">
+      <div>
+        <h1><i class="fa-solid fa-building-columns"></i>
+          {% if obj %}Modifier le compte{% else %}Créer un compte{% endif %}
+        </h1>
+        <p>Gestion des comptes de trésorerie (caisse / banque).</p>
+      </div>
+
+      <a class="btn-secondary" href="{% url 'commercial:compte_list' %}">
+        <i class="fa-solid fa-arrow-left"></i> Retour
+      </a>
+    </div>
+  </div>
+
+  <form method="post" class="form-card">
+    {% csrf_token %}
+
+    <div class="head">
+      <div class="title"><i class="fa-solid fa-wallet"></i> Informations compte</div>
+    </div>
+
+    <div class="body">
+      {% if form.non_field_errors %}
+      <div class="alert alert-error">
+        <i class="fa-solid fa-circle-xmark"></i>
+        <div class="text">
+          <div class="title">Erreur</div>
+          <div class="msg">{{ form.non_field_errors }}</div>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="form-grid">
+        {% for field in form %}
+        <div class="field">
+          {{ field.label_tag }}
+          {{ field }}
+          {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+          {% if field.errors %}<div class="errors">{{ field.errors }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary">
+        <i class="fa-solid fa-floppy-disk"></i> Enregistrer
+      </button>
+      <a class="btn-secondary" href="{% url 'commercial:compte_list' %}">Annuler</a>
+    </div>
+
+  </form>
+</div>
+{% endblock %}

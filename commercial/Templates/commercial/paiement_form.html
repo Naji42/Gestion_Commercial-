@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}{% if obj %}Modifier paiement{% else %}Nouveau paiement{% endif %}{% endblock %}
+
+{% block content %}
+<div class="form-wrap">
+
+  <div class="form-hero">
+    <div class="row">
+      <div>
+        <h1><i class="fa-solid fa-cash-register"></i> {% if obj %}Modifier un paiement{% else %}Enregistrer un paiement{% endif %}</h1>
+        <p>Règlement d'une facture (Encaissement seulement).</p>
+      </div>
+
+      <a class="btn-secondary" href="{% url 'commercial:paiement_list' %}">
+        <i class="fa-solid fa-arrow-left"></i> Retour
+      </a>
+    </div>
+  </div>
+
+  <form method="post" class="form-card">
+    {% csrf_token %}
+
+    <div class="head">
+      <div class="title"><i class="fa-solid fa-circle-info"></i> Informations paiement</div>
+    </div>
+
+    <div class="body">
+      {% if form.non_field_errors %}
+      <div class="alert alert-error">
+        <i class="fa-solid fa-circle-xmark"></i>
+        <div class="text">
+          <div class="title">Erreur</div>
+          <div class="msg">{{ form.non_field_errors }}</div>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="form-grid">
+
+        {# ✅ FACTURE: في التعديل = عرض فقط (بدون select) #}
+        <div class="field">
+          {{ form.facture.label_tag }}
+
+          {% if obj %}
+            <input type="text" class="input" value="{{ obj.facture.numero }}" disabled>
+            {# نرسل ID في hidden فقط إذا احتجته في POST (اختياري) #}
+            <input type="hidden" name="facture" value="{{ obj.facture.pk }}">
+          {% else %}
+            {{ form.facture }}
+            {% if form.facture.errors %}<div class="errors">{{ form.facture.errors }}</div>{% endif %}
+          {% endif %}
+        </div>
+
+        <div class="field">
+          {{ form.mode.label_tag }}
+          {{ form.mode }}
+          {% if form.mode.errors %}<div class="errors">{{ form.mode.errors }}</div>{% endif %}
+        </div>
+
+        <div class="field">
+          {{ form.date_paiement.label_tag }}
+          {{ form.date_paiement }}
+          {% if form.date_paiement.errors %}<div class="errors">{{ form.date_paiement.errors }}</div>{% endif %}
+        </div>
+
+        <div class="field">
+          {{ form.montant.label_tag }}
+          {{ form.montant }}
+          {% if form.montant.errors %}<div class="errors">{{ form.montant.errors }}</div>{% endif %}
+        </div>
+
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary">
+        <i class="fa-solid fa-floppy-disk"></i> {% if obj %}Mettre à jour{% else %}Enregistrer{% endif %}
+      </button>
+      <a class="btn-secondary" href="{% url 'commercial:paiement_list' %}">Annuler</a>
+    </div>
+
+  </form>
+</div>
+
+{# ✅ JS يعمل فقط في الإنشاء، وليس في التعديل #}
+{% if not obj %}
+<script>
+(function () {
+  const factureEl = document.getElementById("id_facture");
+  if (!factureEl) return;
+
+  const montantEl = document.getElementById("id_montant");
+  const dateEl = document.getElementById("id_date_paiement");
+
+  const urlTpl = "{% url 'commercial:get_facture_data' pk=0 %}";
+  const buildUrl = (id) => urlTpl.replace("0/", id + "/");
+
+  async function fillFromFacture() {
+    const id = factureEl.value;
+    if (!id) return;
+
+    try {
+      const res = await fetch(buildUrl(id), { headers: { "X-Requested-With": "XMLHttpRequest" } });
+      if (!res.ok) return;
+
+      const data = await res.json();
+
+      if (montantEl) {
+        montantEl.value = (data.restant ?? data.total_ttc ?? "");
+      }
+      if (dateEl && data.date) dateEl.value = data.date;
+
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  factureEl.addEventListener("change", fillFromFacture);
+  if (factureEl.value) fillFromFacture();
+})();
+</script>
+{% endif %}
+
+{% endblock %}

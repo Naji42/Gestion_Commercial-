@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Commande #{{ commande.pk }}{% endblock %}
+
+{% block content %}
+<div class="detail-wrap">
+
+  <div class="detail-hero">
+    <div class="row">
+      <div>
+        <h1><i class="fa-solid fa-receipt"></i> Commande #{{ commande.pk }}</h1>
+        <p>Client : {{ commande.client.raison_sociale }} — Date : {{ commande.date_commande|date:"d/m/Y" }}</p>
+      </div>
+
+      <div class="btn-row">
+        <a class="btn-secondary" href="{% url 'commercial:commande_list' %}">
+          <i class="fa-solid fa-arrow-left"></i> Retour
+        </a>
+
+        {% if user.role == 'commercial' %}
+          {% if commande.statut == 'brouillon' or commande.statut == 'confirmée' or commande.statut == 'préparée' %}
+            <a class="btn-primary" href="{% url 'commercial:commande_update' pk=commande.pk %}">
+              <i class="fa-solid fa-pen-to-square"></i> Modifier
+            </a>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span><i class="fa-solid fa-circle-info"></i> Informations commande</span>
+
+      {% if commande.statut == 'brouillon' %}
+        <span class="badge blue">Brouillon</span>
+      {% elif commande.statut == 'confirmée' %}
+        <span class="badge yellow">Confirmée</span>
+      {% elif commande.statut == 'préparée' %}
+        <span class="badge gray">Préparée</span>
+      {% elif commande.statut == 'validée' %}
+        <span class="badge green">Validée</span>
+      {% elif commande.statut == 'annulée' %}
+        <span class="badge red">Annulée</span>
+      {% else %}
+        <span class="badge gray">{{ commande.statut }}</span>
+      {% endif %}
+
+      {% if commande.statut_demande %}
+        <span class="badge yellow">En attente de validation : {{ commande.statut_demande }}</span>
+      {% endif %}
+    </div>
+
+    <div class="card-body">
+      <div class="kv">
+        <div class="kv-row">
+          <div class="kv-key"><i class="fa-solid fa-user"></i> Client</div>
+          <div class="kv-val">{{ commande.client.raison_sociale }}</div>
+        </div>
+
+        <div class="kv-row">
+          <div class="kv-key"><i class="fa-solid fa-calendar-days"></i> Date</div>
+          <div class="kv-val">{{ commande.date_commande|date:"d/m/Y" }}</div>
+        </div>
+
+        <div class="kv-row">
+          <div class="kv-key"><i class="fa-solid fa-money-check-dollar"></i> Total</div>
+          <div class="kv-val">{{ commande.total_commande_ht }} UM</div>
+        </div>
+
+        {% if commande.facture %}
+          <div class="kv-row">
+            <div class="kv-key"><i class="fa-solid fa-file-invoice"></i> Facture</div>
+            <div class="kv-val">
+              {{ commande.facture.numero }} — {{ commande.facture.get_statut_display }}
+              {% if user.role == 'comptable' or user.is_superuser %}
+                | <a href="{% url 'commercial:facture_detail' pk=commande.facture.pk %}">Voir</a>
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
+      </div>
+
+      {# ✅ VALIDER فقط للـ comptable إذا confirmée #}
+      {% if user.role == 'comptable' or user.is_superuser %}
+        {% if commande.statut != 'annulée' and commande.statut != 'validée' %}
+
+          {% if commande.statut_demande == 'confirmée' or commande.statut == 'confirmée' %}
+            <form method="post" action="{% url 'commercial:commande_valider' commande.id %}">
+              {% csrf_token %}
+              <button type="submit" class="btn-primary">
+                <i class="fa-solid fa-check"></i> Valider
+              </button>
+            </form>
+          {% endif %}
+
+        {% endif %}
+      {% endif %}
+
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span><i class="fa-solid fa-boxes-stacked"></i> Lignes de commande</span>
+      <span class="badge gray">{{ commande.lignecommande_set.count }} ligne(s)</span>
+    </div>
+
+    <div class="card-body flush">
+      <div class="table-card table-flat">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Produit</th>
+                <th>Catégorie</th>
+                <th>Quantité</th>
+                <th>Prix Unitaire</th>
+                <th>Total Ligne</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {% for ligne in commande.lignecommande_set.all %}
+                <tr>
+                  <td>{{ ligne.produit.nom }}</td>
+                  <td>{{ ligne.produit.categorie|default:"—" }}</td>
+                  <td>{{ ligne.quantite }}</td>
+                  <td>{{ ligne.prix }} UM</td>
+                  <td>{{ ligne.total_ligne }} UM</td>
+                </tr>
+              {% empty %}
+                <tr>
+                  <td colspan="5" class="table-empty">Aucun produit dans cette commande.</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+
+            <tfoot>
+              <tr>
+                <td colspan="4" class="total-label">TOTAL COMMANDE</td>
+                <td class="text-right money">{{ commande.total_commande_ht }} UM</td>
+              </tr>
+            </tfoot>
+
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

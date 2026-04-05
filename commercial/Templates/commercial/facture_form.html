@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+
+{% block title %}{% if facture %}Modifier facture{% else %}Nouvelle facture{% endif %}{% endblock %}
+
+{% block content %}
+<div class="form-wrap">
+
+  <div class="form-hero">
+    <div class="row">
+      <div>
+        <h1><i class="fa-solid fa-file-invoice"></i>
+          {% if facture %}Modifier la facture{% else %}Créer une facture{% endif %}
+        </h1>
+        <p>Renseignez l'entête puis ajoutez les lignes de facture.</p>
+      </div>
+      {% if user.is_superuser %}
+        <a href="{% url 'commercial:facture_create' %}" class="btn btn-primary">
+           + Nouvelle facture
+        </a>
+      {% endif %}
+      <a class="btn-secondary" href="{% url 'commercial:facture_list' %}">
+        <i class="fa-solid fa-arrow-left"></i> Retour
+      </a>
+    </div>
+  </div>
+
+  <form method="post" class="form-card">
+    {% csrf_token %}
+
+    <div class="head">
+      <div class="title"><i class="fa-solid fa-circle-info"></i> Entête facture</div>
+    </div>
+
+    <div class="body">
+      {% if form.non_field_errors %}
+      <div class="alert alert-error">
+        <i class="fa-solid fa-circle-xmark"></i>
+        <div class="text">
+          <div class="title">Erreur</div>
+          <div class="msg">{{ form.non_field_errors }}</div>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="form-grid">
+        {% for field in form %}
+        <div class="field">
+          {{ field.label_tag }}
+          {{ field }}
+          {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+          {% if field.errors %}<div class="errors">{{ field.errors }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="head" style="margin-top:1rem;">
+      <div class="title"><i class="fa-solid fa-list"></i> Lignes de facture</div>
+    </div>
+
+    <div class="body">
+
+      {% if formset.non_form_errors %}
+      <div class="alert alert-error">
+        <i class="fa-solid fa-circle-xmark"></i>
+        <div class="text">
+          <div class="title">Erreur</div>
+          <div class="msg">{{ formset.non_form_errors }}</div>
+        </div>
+      </div>
+      {% endif %}
+
+      {{ formset.management_form }}
+
+      <div class="table-card table-flat" style="margin:0;">
+        <div class="table-wrap">
+          <table class="table" id="lignes-table">
+            <thead>
+              <tr>
+                <th>Désignation</th>
+                <th>Quantité</th>
+                <th>Prix unitaire</th>
+                <th>TVA %</th>
+                <th class="text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for lf in formset.forms %}
+              <tr class="line-item-form" {% if lf.DELETE.value %}style="display:none"{% endif %}>
+                <td>
+                  {{ lf.id }}
+                  {{ lf.designation }}
+                  {% if lf.designation.errors %}<div class="errors">{{ lf.designation.errors }}</div>{% endif %}
+                </td>
+                <td>
+                  {{ lf.quantite }}
+                  {% if lf.quantite.errors %}<div class="errors">{{ lf.quantite.errors }}</div>{% endif %}
+                </td>
+                <td>
+                  {{ lf.prix_unitaire }}
+                  {% if lf.prix_unitaire.errors %}<div class="errors">{{ lf.prix_unitaire.errors }}</div>{% endif %}
+                </td>
+                <td>
+                  {{ lf.tva_taux }}
+                  {% if lf.tva_taux.errors %}<div class="errors">{{ lf.tva_taux.errors }}</div>{% endif %}
+                </td>
+                <td class="text-center">
+                  <button type="button" class="icon-btn delete js-remove-line" title="Retirer la ligne">
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                  <span style="display:none;">{{ lf.DELETE }}</span>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="form-actions left" style="margin-top:1rem;">
+        <button type="button" class="btn-secondary" id="add-line-btn">
+          <i class="fa-solid fa-plus"></i> Ajouter une ligne
+        </button>
+        <span class="muted">Astuce : vous pouvez retirer une ligne avec le bouton ✕.</span>
+      </div>
+
+      <template id="empty-line-template">
+        <tr class="line-item-form">
+          {% with lf=formset.empty_form %}
+          <td>
+            {{ lf.id }}
+            {{ lf.designation }}
+          </td>
+          <td>{{ lf.quantite }}</td>
+          <td>{{ lf.prix_unitaire }}</td>
+          <td>{{ lf.tva_taux }}</td>
+          <td class="text-center">
+            <button type="button" class="icon-btn delete js-remove-line" title="Retirer la ligne">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+            <span style="display:none;">{{ lf.DELETE }}</span>
+          </td>
+          {% endwith %}
+        </tr>
+      </template>
+
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary">
+        <i class="fa-solid fa-floppy-disk"></i> Enregistrer
+      </button>
+      <a class="btn-secondary" href="{% url 'commercial:facture_list' %}">Annuler</a>
+    </div>
+
+  </form>
+
+</div>
+
+<script>
+(function(){
+  const table = document.getElementById('lignes-table');
+  const addBtn = document.getElementById('add-line-btn');
+  const tmpl = document.getElementById('empty-line-template');
+  if (!table || !addBtn || !tmpl) return;
+
+  const tbody = table.querySelector('tbody');
+  const prefix = "{{ formset.prefix }}";
+  const totalInput = document.getElementById(`id_${prefix}-TOTAL_FORMS`);
+  if (!tbody || !totalInput) return;
+
+  function removeRow(row){
+    const del = row.querySelector('input[name$="-DELETE"]');
+    if (del){
+      del.checked = true;
+      row.style.display = 'none';
+    } else {
+      row.remove();
+    }
+  }
+
+  // Event delegation for remove
+  tbody.addEventListener('click', (e) => {
+    const btn = e.target.closest('.js-remove-line');
+    if (!btn) return;
+    e.preventDefault();
+    const row = btn.closest('tr');
+    if (row) removeRow(row);
+  });
+
+  addBtn.addEventListener('click', () => {
+    const index = parseInt(totalInput.value || '0', 10);
+    const html = tmpl.innerHTML.replace(/__prefix__/g, String(index)).trim();
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    const row = t.content.firstElementChild;
+    if (!row) return;
+    tbody.appendChild(row);
+    totalInput.value = String(index + 1);
+  });
+})();
+</script>
+
+{% endblock %}

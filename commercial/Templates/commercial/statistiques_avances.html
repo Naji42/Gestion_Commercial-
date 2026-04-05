@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block title %}Statistiques avancées{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+
+  <div class="hero">
+    <div class="hero-row">
+      <div>
+        <h1 class="hero-title"><i class="fa-solid fa-chart-pie"></i> Statistiques avancées</h1>
+        <div class="hero-subtitle">KPI + graphiques dynamiques (API) sur une période choisie.</div>
+      </div>
+
+      {% if user.role == 'commercial' %}
+      <a href="{% url 'commercial:dashboard_commercial' %}" class="btn-primary"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+      {% elif user.role == 'stock' %}
+      <a href="{% url 'commercial:dashboard_stock' %}" class="btn-primary"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+      {% else %}
+      <a href="{% url 'commercial:dashboard_comptable' %}" class="btn-primary"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+      {% endif %}
+    </div>
+
+    <!-- ✅ Filters: Date range + Top N -->
+    <form class="filters" onsubmit="return false;"
+          style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+      <div>
+        <label style="display:block; font-size:12px; opacity:.8; margin-bottom:6px;">Date début</label>
+        <input id="f_start" type="date" class="input" value="{{ start_date }}">
+      </div>
+
+      <div>
+        <label style="display:block; font-size:12px; opacity:.8; margin-bottom:6px;">Date fin</label>
+        <input id="f_end" type="date" class="input" value="{{ end_date }}">
+      </div>
+
+      <div>
+        <label style="display:block; font-size:12px; opacity:.8; margin-bottom:6px;">Top N</label>
+        <input id="f_top" type="number" min="1" max="20" class="input" value="{{ top_default|default:10 }}" style="width:110px;">
+      </div>
+
+      <button id="btn_apply" class="btn-primary" type="button">
+        <i class="fa-solid fa-filter"></i> Appliquer
+      </button>
+
+      <a class="btn-secondary" href="{% url 'commercial:statistiques_avances' %}">
+        <i class="fa-solid fa-rotate-left"></i> Réinitialiser
+      </a>
+    </form>
+  </div>
+
+  <!-- ✅ KPI -->
+  <div class="kpi-grid">
+    <div class="kpi green">
+      <div class="meta">
+        <div class="label">CA (période)</div>
+        <div class="value" id="kpi_ca_total">—</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-sack-dollar"></i></div>
+    </div>
+
+    <div class="kpi blue">
+      <div class="meta">
+        <div class="label">Commandes validées</div>
+        <div class="value" id="kpi_validees">—</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-check"></i></div>
+    </div>
+
+    <div class="kpi yellow">
+      <div class="meta">
+        <div class="label">Clients actifs</div>
+        <div class="value" id="kpi_clients">—</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-users"></i></div>
+    </div>
+
+    <div class="kpi red">
+      <div class="meta">
+        <div class="label">Panier moyen</div>
+        <div class="value" id="kpi_panier_moyen">—</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-cart-shopping"></i></div>
+    </div>
+  </div>
+
+  <!-- ✅ Charts -->
+  <div class="chart-grid">
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><i class="fa-solid fa-calendar"></i> CA mensuel</div>
+        <div class="card-subtitle">CA par mois (commandes validées) sur la période.</div>
+      </div>
+      <div class="card-body">
+        <div class="chart-box"><canvas id="caMensuelChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><i class="fa-solid fa-users"></i> Top clients</div>
+        <div class="card-subtitle">Classement des clients par CA (Top N).</div>
+      </div>
+      <div class="card-body">
+        <div class="chart-box"><canvas id="topClientsChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><i class="fa-solid fa-box"></i> Top produits</div>
+        <div class="card-subtitle">Produits les plus vendus (Top N) en quantités.</div>
+      </div>
+      <div class="card-body">
+        <div class="chart-box"><canvas id="topProduitsChart"></canvas></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+function fmtMoney(x){
+  if (x === null || x === undefined) return "0 UM";
+  return Number(x).toLocaleString('fr-FR', {maximumFractionDigits: 2}) + " UM";
+}
+function qsFromFilters(){
+  const start = document.getElementById("f_start").value;
+  const end = document.getElementById("f_end").value;
+  const top = document.getElementById("f_top").value || 10;
+
+  const p = new URLSearchParams();
+  if (start) p.set("start", start);
+  if (end) p.set("end", end);
+  p.set("top", top);
+  return p.toString();
+}
+
+let caChart = null;
+let topClientsChart = null;
+let topProduitsChart = null;
+
+async function loadAll(){
+  const qs = qsFromFilters();
+
+  // ✅ KPI (API)
+  const kpiRes = await fetch("{% url 'commercial:stats_kpi_data' %}?" + qs);
+  const k = await kpiRes.json();
+  document.getElementById("kpi_ca_total").textContent = fmtMoney(k.ca_total);
+  document.getElementById("kpi_validees").textContent = k.nb_validees ?? 0;
+  document.getElementById("kpi_clients").textContent = k.nb_clients_actifs ?? 0;
+  document.getElementById("kpi_panier_moyen").textContent = fmtMoney(k.panier_moyen);
+
+  // ✅ CA mensuel
+  const caRes = await fetch("{% url 'commercial:ca_mensuel_data' %}?" + qs);
+  const ca = await caRes.json();
+  if (caChart) caChart.destroy();
+  caChart = new Chart(document.getElementById("caMensuelChart"), {
+    type: "line",
+    data: { labels: ca.labels, datasets: [{ label: "CA (UM)", data: ca.data, tension: 0.35, fill: true }] },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+  });
+
+  // ✅ Top clients
+  const tcRes = await fetch("{% url 'commercial:top_clients_data' %}?" + qs);
+  const tc = await tcRes.json();
+  if (topClientsChart) topClientsChart.destroy();
+  topClientsChart = new Chart(document.getElementById("topClientsChart"), {
+    type: "bar",
+    data: { labels: tc.labels, datasets: [{ label: "CA (UM)", data: tc.data }] },
+    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+  });
+
+  // ✅ Top produits
+  const tpRes = await fetch("{% url 'commercial:top_produits_data' %}?" + qs);
+  const tp = await tpRes.json();
+  if (topProduitsChart) topProduitsChart.destroy();
+  topProduitsChart = new Chart(document.getElementById("topProduitsChart"), {
+    type: "doughnut",
+    data: { labels: tp.labels, datasets: [{ label: "Quantités", data: tp.data }] },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+}
+
+document.getElementById("btn_apply").addEventListener("click", loadAll);
+
+// تحميل أولي
+loadAll();
+</script>
+{% endblock %}

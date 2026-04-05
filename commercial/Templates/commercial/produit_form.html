@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}{% if object %}Modifier Produit{% else %}Nouveau Produit{% endif %}{% endblock %}
+
+{% block content %}
+<div class="form-wrap">
+
+  <div class="form-hero">
+    <div class="row">
+      <div>
+        <h1><i class="fa-solid fa-cube"></i>
+          {% if object %}Modifier le produit{% else %}Ajouter un produit{% endif %}
+        </h1>
+        <p>Définissez la catégorie, le prix unitaire et le stock initial.</p>
+      </div>
+
+      {% if request.GET.next %}
+        <a class="btn-secondary" href="{{ request.GET.next }}">
+          <i class="fa-solid fa-arrow-left"></i> Retour
+        </a>
+      {% else %}
+        <a class="btn-secondary" href="{% url 'commercial:produit_list' %}">
+          <i class="fa-solid fa-arrow-left"></i> Retour
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <form method="post" class="form-card">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.GET.next|default_if_none:'' }}">
+
+    <div class="head">
+      <div class="title"><i class="fa-solid fa-box"></i> Informations produit</div>
+    </div>
+
+    <div class="body">
+      {% if form.non_field_errors %}
+      <div class="alert alert-error">
+        <i class="fa-solid fa-circle-xmark"></i>
+        <div class="text">
+          <div class="title">Erreur</div>
+          <div class="msg">{{ form.non_field_errors }}</div>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="form-grid">
+        {% for field in form %}
+        <div class="field">
+          {{ field.label_tag }}
+          {{ field }}
+          {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+          {% if field.errors %}<div class="errors">{{ field.errors }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn-primary">
+        <i class="fa-solid fa-floppy-disk"></i> Enregistrer
+      </button>
+      {% if request.GET.next %}
+        <a class="btn-secondary" href="{{ request.GET.next }}">Annuler</a>
+      {% else %}
+        <a class="btn-secondary" href="{% url 'commercial:produit_list' %}">Annuler</a>
+      {% endif %}
+    </div>
+
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}Analyse stock{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-row">
+      <div>
+        <h1 class="hero-title"><i class="fa-solid fa-warehouse"></i> Analyse stock</h1>
+        <div class="hero-subtitle">Valorisation du stock, alertes et top 5 sorties (filtrables par période).</div>
+      </div>
+
+      <a href="{% url 'commercial:dashboard_stock' %}" class="btn-primary">
+        <i class="fa-solid fa-gauge"></i> Dashboard
+      </a>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi blue">
+      <div class="meta">
+        <div class="label">Stock valorisé</div>
+        <div class="value">{{ stock_valorise|floatformat:2 }} UM</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-coins"></i></div>
+    </div>
+
+    <div class="kpi green">
+      <div class="meta">
+        <div class="label">Produits</div>
+        <div class="value">{{ nb_produits }}</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-cubes"></i></div>
+    </div>
+
+    <div class="kpi red">
+      <div class="meta">
+        <div class="label">Rupture / Critiques</div>
+        <div class="value">{{ nb_rupture }} / {{ nb_critiques }}</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+    </div>
+  </div>
+
+  <!-- GRID -->
+  <div class="chart-grid">
+
+    <!-- Ruptures -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><i class="fa-solid fa-bolt"></i> Produits en rupture</div>
+        <div class="card-subtitle">Stock = 0</div>
+      </div>
+      <div class="card-body">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr><th>Produit</th><th class="text-right">Stock</th></tr>
+            </thead>
+            <tbody>
+              {% for p in produits_rupture %}
+              <tr>
+                <td>{{ p.nom }}</td>
+                <td class="text-right money">{{ p.stock_disponible }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="2" class="table-empty">Aucune rupture</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Critiques -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><i class="fa-solid fa-bell"></i> Produits critiques</div>
+        <div class="card-subtitle">0 &lt; Stock &lt; 5</div>
+      </div>
+      <div class="card-body">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr><th>Produit</th><th class="text-right">Stock</th></tr>
+            </thead>
+            <tbody>
+              {% for p in produits_critiques %}
+              <tr>
+                <td>{{ p.nom }}</td>
+                <td class="text-right money">{{ p.stock_disponible }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="2" class="table-empty">Aucun produit critique</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ✅ Top 5 sorties (Graph + filtre قريب من الرسم + بدون جدول) -->
+    <div class="card card-wide">
+      <div class="card-head card-head-split">
+
+        <div class="head-left">
+          <div class="card-title">
+            <i class="fa-solid fa-arrow-trend-up"></i> Top 5 sorties
+          </div>
+          <div class="card-subtitle">
+            Quantités vendues (commandes validées) — Période:
+            <b>{{ start_date }}</b> → <b>{{ end_date }}</b>
+          </div>
+        </div>
+
+        <!-- ✅ فلاتر بجانب الرسم -->
+        <form method="get" class="mini-filters">
+          <div class="field">
+            <label>Date début</label>
+            <input type="date" name="start" value="{{ start_date }}" class="input" />
+          </div>
+
+          <div class="field">
+            <label>Date fin</label>
+            <input type="date" name="end" value="{{ end_date }}" class="input" />
+          </div>
+
+          <button class="btn btn-primary" type="submit">
+            <i class="fa-solid fa-filter"></i> Filtrer
+          </button>
+
+          <a class="btn btn-ghost" href="{% url 'commercial:analyse_stock' %}">
+            <i class="fa-solid fa-rotate-left"></i> Réinitialiser
+          </a>
+        </form>
+
+      </div>
+
+      <div class="card-body">
+        <div id="topSortiesEmpty" class="empty-state" style="display:none;">
+          Aucune donnée pour cette période.
+        </div>
+
+        <div class="chart-box">
+          <canvas id="topSortiesChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+  // ✅ لازم تمرير top_sorties_labels و top_sorties_values من views.py (JSON array)
+  const labels = {{ top_sorties_labels|default:"[]"|safe }};
+  const values = {{ top_sorties_values|default:"[]"|safe }};
+
+  const emptyBox = document.getElementById('topSortiesEmpty');
+  const canvas = document.getElementById('topSortiesChart');
+
+  if (!labels.length || !values.length) {
+    emptyBox.style.display = 'block';
+  } else {
+    const ctx = canvas.getContext('2d');
+
+    new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Quantité',
+          data: values
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'top' },
+          title: {
+            display: true,
+            text: 'Top 5 des produits vendus (quantités)'
+          }
+        }
+      }
+    });
+  }
+</script>
+{% endblock %}

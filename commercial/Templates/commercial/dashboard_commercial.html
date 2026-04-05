@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Commercial{% endblock %}
+
+{% block content %}
+
+<div class="dash-wrap">
+
+  <div class="dash-hero">
+    <h1><i class="fa-solid fa-chart-line"></i> Dashboard Commercial</h1>
+    <p>
+      Bienvenue <strong>{{ user.get_full_name|default:user.username }}</strong> — rôle : <strong>Commercial</strong>
+    </p>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi blue">
+      <div class="meta">
+        <div class="label">Total clients</div>
+        <div class="value">{{ total_clients|default:"0" }}</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-users"></i></div>
+    </div>
+
+    <div class="kpi green">
+      <div class="meta">
+        <div class="label">CA du mois</div>
+        <div class="value">{{ ca_mois|default:"0" }} UM</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-sack-dollar"></i></div>
+    </div>
+
+    <div class="kpi yellow">
+      <div class="meta">
+        <div class="label">Commandes en attente</div>
+        <div class="value">{{ commandes_en_attente|default:"0" }}</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-clock"></i></div>
+    </div>
+
+    <div class="kpi red">
+      <div class="meta">
+        <div class="label">Alertes stock</div>
+        <div class="value">{{ alertes_critiques|default:"0" }}</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+    </div>
+  </div>
+
+  <div class="section-grid">
+    <div class="card">
+      <div class="card-head">
+        <span><i class="fa-solid fa-history"></i> 10 dernières commandes</span>
+        <a class="btn-secondary" href="{% url 'commercial:commande_list' %}">
+          <i class="fa-solid fa-list"></i> Voir tout
+        </a>
+      </div>
+      <div class="card-body">
+        <ul class="list-clean">
+          {% for c in commandes_recentes %}
+            <li>
+              <span>
+                <strong>#{{ c.id }}</strong>
+                — {{ c.client.raison_sociale }}
+                <span class="muted">({{ c.date_commande|date:"d/m/Y" }})</span>
+              </span>
+              <span><strong>{{ c.total_commande_ht }} UM</strong></span>
+            </li>
+          {% empty %}
+            <li>Aucune commande récente.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span><i class="fa-solid fa-bolt"></i> Actions rapides</span>
+      </div>
+      <div class="card-body">
+        <div class="btn-row">
+          <a class="btn-primary" href="{% url 'commercial:client_create' %}">
+            <i class="fa-solid fa-user-plus"></i> Nouveau client
+          </a>
+          <a class="btn-primary" href="{% url 'commercial:commande_create' %}">
+            <i class="fa-solid fa-cart-plus"></i> Créer une commande
+          </a>
+          <a class="btn-secondary" href="{% url 'commercial:statistiques_avances' %}">
+            <i class="fa-solid fa-chart-pie"></i> Statistiques avancées
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}

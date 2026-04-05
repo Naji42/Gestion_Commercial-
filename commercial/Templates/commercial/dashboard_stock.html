@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Stock{% endblock %}
+
+{% block content %}
+
+<div class="dash-wrap">
+
+  <div class="dash-hero">
+    <h1><i class="fa-solid fa-warehouse"></i> Dashboard Stock</h1>
+    <p>
+      Bienvenue <strong>{{ user.get_full_name|default:user.username }}</strong> — rôle : <strong>Stock</strong>
+    </p>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi blue">
+      <div class="meta">
+        <div class="label">Total produits</div>
+        <div class="value">{{ total_produits|default:"0" }}</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-boxes-stacked"></i></div>
+    </div>
+
+    <div class="kpi red">
+      <div class="meta">
+        <div class="label">Alertes critiques</div>
+        <div class="value">{{ alertes_critiques|default:"0" }}</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+    </div>
+
+    <div class="kpi yellow">
+      <div class="meta">
+        <div class="label">Produits en rupture</div>
+        <div class="value">{{ ruptures|default:"0" }}</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-ban"></i></div>
+    </div>
+
+    <div class="kpi green">
+      <div class="meta">
+        <div class="label">Commandes à traiter</div>
+        <div class="value">{{ commandes_a_traiter|default:"0" }}</div>
+      </div>
+      <div class="icon"><i class="fa-solid fa-list-check"></i></div>
+    </div>
+  </div>
+
+  <div class="section-grid">
+    <div class="card">
+      <div class="card-head">
+        <span><i class="fa-solid fa-bell"></i> Produits critiques</span>
+        <a class="btn-secondary" href="{% url 'commercial:produit_list' %}">
+          <i class="fa-solid fa-box"></i> Voir catalogue
+        </a>
+      </div>
+      <div class="card-body">
+        <ul class="list-clean">
+          {% for p in produits_critiques %}
+            <li>
+              <span><strong>{{ p.nom }}</strong> <span class="muted">({{ p.categorie|default:"—" }})</span></span>
+              <span class="badge yellow">{{ p.stock_disponible }}</span>
+            </li>
+          {% empty %}
+            <li>Aucun produit critique.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span><i class="fa-solid fa-bolt"></i> Actions rapides</span>
+      </div>
+      <div class="card-body">
+        <div class="btn-row">
+          <a class="btn-primary" href="{% url 'commercial:produit_create' %}">
+            <i class="fa-solid fa-plus"></i> Ajouter produit
+          </a>
+          <a class="btn-secondary" href="{% url 'commercial:analyse_stock' %}">
+            <i class="fa-solid fa-chart-pie"></i> Analyse stock
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}

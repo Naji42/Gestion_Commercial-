@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block title %}Supprimer Client{% endblock %}
+
+{% block content %}
+
+<style>
+  /* =========================
+     Confirm delete page (ALL-IN-ONE)
+     ========================= */
+
+  .confirm-wrap{
+    min-height: calc(100vh - 140px);
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding: 32px 16px;
+  }
+
+  .confirm-card{
+    width: min(720px, 100%);
+    background: #fff;
+    border: 1px solid rgba(0,0,0,.06);
+    border-radius: 18px;
+    box-shadow: 0 16px 40px rgba(0,0,0,.08);
+    overflow:hidden;
+  }
+
+  .confirm-card .head{
+    display:flex;
+    gap: 14px;
+    align-items:center;
+    padding: 18px 20px;
+    background: linear-gradient(90deg, rgba(239,68,68,.12), rgba(251,146,60,.12));
+    border-bottom: 1px solid rgba(0,0,0,.06);
+  }
+
+  .confirm-card .icon{
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background: rgba(239,68,68,.12);
+    color: #ef4444;
+    flex: 0 0 auto;
+    font-size: 18px;
+  }
+
+  .confirm-title{
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.2;
+    margin:0;
+  }
+
+  .confirm-subtitle{
+    margin-top: 3px;
+    font-size: 13px;
+    opacity: .75;
+  }
+
+  .confirm-card .body{
+    padding: 18px 20px 8px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .confirm-card .muted{
+    margin-top: 10px;
+    font-size: 13px;
+    opacity: .7;
+  }
+
+  .confirm-card .actions{
+    display:flex;
+    justify-content:flex-end;
+    gap: 10px;
+    padding: 14px 20px 20px;
+  }
+
+  .confirm-card .btn-secondary,
+  .confirm-card .btn-danger{
+    border-radius: 14px;
+    padding: 10px 14px;
+    display:inline-flex;
+    align-items:center;
+    gap: 10px;
+    font-weight: 700;
+    transition: transform .15s ease, box-shadow .15s ease;
+    text-decoration:none;
+    border: 1px solid rgba(0,0,0,.08);
+    cursor:pointer;
+  }
+
+  .confirm-card .btn-secondary{
+    background:#fff;
+    color:#111827;
+  }
+
+  .confirm-card .btn-danger{
+    background:#ef4444;
+    color:#fff;
+    border-color: rgba(239,68,68,.35);
+  }
+
+  .confirm-card .btn-secondary:hover,
+  .confirm-card .btn-danger:hover{
+    transform: translateY(-1px);
+    box-shadow: 0 10px 20px rgba(0,0,0,.08);
+  }
+</style>
+
+<div class="confirm-wrap">
+  <div class="confirm-card">
+
+    <div class="head">
+      <div class="icon">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <div>
+        <div class="confirm-title">Suppression d'un client</div>
+        <div class="confirm-subtitle">Cette action est irréversible.</div>
+      </div>
+    </div>
+
+    <div class="body">
+      <p>
+        Voulez-vous vraiment supprimer le client
+        <strong>
+          {% if object %}{{ object.raison_sociale }}{% else %}{{ client.raison_sociale }}{% endif %}
+        </strong> ?
+      </p>
+
+      <p class="muted">
+        Toutes les commandes liées pourraient devenir inaccessibles selon vos contraintes.
+      </p>
+    </div>
+
+    <form method="post" class="actions">
+      {% csrf_token %}
+
+      <a class="btn-secondary" href="{% url 'commercial:client_list' %}">
+        <i class="fa-solid fa-arrow-left"></i> Annuler
+      </a>
+
+      <button type="submit" class="btn-danger">
+        <i class="fa-solid fa-trash"></i> Supprimer
+      </button>
+    </form>
+
+  </div>
+</div>
+
+{% endblock %}

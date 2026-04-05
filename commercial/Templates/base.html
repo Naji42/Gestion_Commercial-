@@ -1,0 +1,293 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Système de Gestion{% endblock %} • GesCom</title>
+
+  <link rel="icon" href="{% static 'commercial/img/favicon.svg' %}" type="image/svg+xml">
+
+  <!-- Prevent theme flicker -->
+  <script>
+    (function(){
+      try{
+        const saved = localStorage.getItem('gescom_theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const theme = saved || (prefersDark ? 'dark' : 'light');
+        if (theme === 'dark') document.documentElement.setAttribute('data-theme','dark');
+      }catch(e){}
+    })();
+  </script>
+
+  <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+        crossorigin="anonymous" />
+
+  <link rel="stylesheet" href="{% static 'commercial/css/layout.css' %}">
+  <link rel="stylesheet" href="{% static 'commercial/css/app_lists.css' %}">
+  <link rel="stylesheet" href="{% static 'commercial/css/app_ui.css' %}">
+
+  {% block extra_head %}{% endblock %}
+</head>
+
+<body class="{% if user.is_authenticated %}auth{% else %}guest{% endif %}">
+
+<header class="app-header">
+  <div class="header-inner">
+
+    {% if user.is_authenticated %}
+      <button class="burger" id="sidebarToggle" type="button" aria-label="Ouvrir le menu">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+    {% endif %}
+
+    <a href="{% if user.is_authenticated %}{% url 'commercial:dashboard' %}{% else %}{% url 'login' %}{% endif %}" class="brand">
+      <span class="mark">
+        <img src="{% static 'commercial/img/logo.svg' %}" alt="" aria-hidden="true">
+      </span>
+      <span class="name">GesCom</span>
+    </a>
+
+    <span class="header-spacer"></span>
+
+    <button class="theme-toggle" id="themeToggle" type="button" aria-label="Basculer le thème" title="Mode sombre">
+      <i class="fa-solid fa-moon"></i>
+    </button>
+
+    {% if user.is_authenticated %}
+      <div class="user-pill" title="Compte connecté">
+        <i class="fa-solid fa-user-circle"></i>
+        <span>{{ user.username }}</span>
+        <span class="role">({{ user.role }})</span>
+      </div>
+
+      <form action="{% url 'logout' %}" method="post" style="margin:0;">
+        {% csrf_token %}
+        <button type="submit" class="btn-logout" title="Déconnexion">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span class="hide-sm">Déconnexion</span>
+        </button>
+      </form>
+    {% endif %}
+
+  </div>
+</header>
+
+<div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
+
+{% if user.is_authenticated %}
+  <div class="sidebar-overlay" id="sidebarOverlay" aria-hidden="true"></div>
+
+  <div class="app-shell">
+
+    <aside class="sidebar" id="sidebar" aria-label="Menu">
+      <ul class="menu">
+
+        {% if user.role == 'comptable' and not user.is_superuser %}
+          <li>
+            <a href="{% url 'commercial:dashboard_comptable' %}">
+              <i class="fa-solid fa-gauge"></i> Dashboard comptable
+            </a>
+          </li>
+        {% else %}
+          <li>
+            <a href="{% url 'commercial:dashboard' %}">
+              <i class="fa-solid fa-gauge"></i> Tableau de bord
+            </a>
+          </li>
+        {% endif %}
+
+        {% if user.is_superuser or user.role == 'commercial' %}
+          <li><a href="{% url 'commercial:client_list' %}"><i class="fa-solid fa-users"></i> Clients</a></li>
+          <li><a href="{% url 'commercial:produit_list' %}"><i class="fa-solid fa-box"></i> Produits</a></li>
+          <li><a href="{% url 'commercial:commande_list' %}"><i class="fa-solid fa-cart-shopping"></i> Commandes</a></li>
+        {% endif %}
+        {% if user.role == 'stock' %}
+          <li><a href="{% url 'commercial:produit_list' %}"><i class="fa-solid fa-boxes-stacked"></i> Produits & Stock</a></li>
+          <li><a href="{% url 'commercial:commande_list' %}"><i class="fa-solid fa-truck"></i> Commandes</a></li>
+          <li><a href="{% url 'commercial:analyse_stock' %}"><i class="fa-solid fa-warehouse"></i> Analyse stock</a></li>
+        {% endif %}
+
+       {% if user.role == 'comptable' %}
+  <li><a href="{% url 'commercial:facture_list' %}">
+    <i class="fa-solid fa-file-invoice"></i> Factures
+  </a></li>
+
+  <li><a href="{% url 'commercial:paiement_list' %}">
+    <i class="fa-solid fa-cash-register"></i> Paiements
+  </a></li>
+
+  <li><a href="{% url 'commercial:client_list' %}">
+    <i class="fa-solid fa-users"></i> Clients
+  </a></li>
+
+  <li><a href="{% url 'commercial:compte_list' %}">
+    <i class="fa-solid fa-building-columns"></i> Trésorerie
+  </a></li>
+{% endif %}
+
+
+        {% if user.is_superuser or user.role == 'commercial' or user.role == 'stock' or user.role == 'comptable' %}
+          <li><a href="{% url 'commercial:statistiques_avances' %}"><i class="fa-solid fa-chart-pie"></i> Statistiques avancées</a></li>
+        {% endif %}
+
+        {% if user.is_superuser %}
+          <li><a href="{% url 'admin:index' %}"><i class="fa-solid fa-user-shield"></i> Administration</a></li>
+        {% endif %}
+
+      </ul>
+    </aside>
+{% endif %}
+
+<!-- ✅ MAIN موجود مرة واحدة فقط + block content مرة واحدة فقط -->
+<main class="app-main">
+  {% if messages %}
+    <div class="flash-wrap">
+      {% for message in messages %}
+        <div class="alert {% if message.tags == 'success' %}alert-success{% elif message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% else %}alert-info{% endif %}">
+          <i class="fa-solid {% if message.tags == 'success' %}fa-circle-check{% elif message.tags == 'error' %}fa-triangle-exclamation{% elif message.tags == 'warning' %}fa-circle-exclamation{% else %}fa-circle-info{% endif %}"></i>
+          <div class="text"><p class="msg">{{ message }}</p></div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% block content %}{% endblock %}
+</main>
+
+{% if user.is_authenticated %}
+  </div> <!-- closes .app-shell -->
+{% endif %}
+
+<footer class="app-footer">
+  <i class="fa-solid fa-copyright"></i>
+  {% now "Y" %} • GesCom — Système de gestion commercial & stock
+</footer>
+
+<!-- Confirmation modal (hidden by default, even if CSS breaks) -->
+<div class="confirm-backdrop" id="confirmBackdrop" aria-hidden="true" style="display:none;">
+  <div class="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="confirm-head">
+      <div class="confirm-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+      <div>
+        <div class="confirm-title" id="confirmTitle">Confirmation</div>
+        <div class="confirm-text" id="confirmText">Êtes-vous sûr ?</div>
+      </div>
+    </div>
+    <div class="confirm-actions">
+      <button type="button" class="btn-secondary" id="confirmCancel">Annuler</button>
+      <button type="button" class="btn-danger" id="confirmOk">Confirmer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  // Active link (pick the best match to avoid multiple items being marked active)
+  const current = (location.pathname || '').replace(/\/$/, '');
+  let best = { el: null, score: -1 };
+  const links = Array.from(document.querySelectorAll('.sidebar a[href]'));
+  links.forEach(a => {
+    const href = new URL(a.getAttribute('href'), location.origin).pathname.replace(/\/$/, '');
+    if (!href) return;
+    if (href === current) {
+      if (href.length > best.score) best = { el: a, score: href.length };
+      return;
+    }
+    if (href !== '/' && current.startsWith(href)) {
+      if (href.length > best.score) best = { el: a, score: href.length };
+    }
+  });
+  if (best.el) best.el.classList.add('active');
+
+  // Sidebar (mobile)
+  const toggle = document.getElementById('sidebarToggle');
+  const overlay = document.getElementById('sidebarOverlay');
+  const closeSidebar = () => document.body.classList.remove('sidebar-open');
+  toggle?.addEventListener('click', () => document.body.classList.toggle('sidebar-open'));
+  overlay?.addEventListener('click', closeSidebar);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSidebar(); });
+
+  // Theme
+  const themeBtn = document.getElementById('themeToggle');
+  const setTheme = (theme) => {
+    if (theme === 'dark') document.documentElement.setAttribute('data-theme','dark');
+    else document.documentElement.removeAttribute('data-theme');
+    try{ localStorage.setItem('gescom_theme', theme); }catch(e){}
+    const icon = themeBtn?.querySelector('i');
+    if (icon) icon.className = 'fa-solid ' + (theme === 'dark' ? 'fa-sun' : 'fa-moon');
+  };
+  setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+  themeBtn?.addEventListener('click', () => {
+    const nowDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    setTheme(nowDark ? 'light' : 'dark');
+  });
+
+  // Confirmation modal (animated)
+  const backdrop = document.getElementById('confirmBackdrop');
+  const confirmText = document.getElementById('confirmText');
+  const ok = document.getElementById('confirmOk');
+  const cancel = document.getElementById('confirmCancel');
+  let pending = null;
+  let closeTimer = null;
+
+  const openConfirm = (message, action) => {
+    if (!backdrop) return;
+    if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+
+    confirmText.textContent = message || 'Êtes-vous sûr ?';
+    pending = action;
+
+    backdrop.style.display = 'flex';
+    backdrop.setAttribute('aria-hidden','false');
+    document.body.classList.add('modal-open');
+
+    // Trigger animation
+    backdrop.classList.remove('open');
+    requestAnimationFrame(() => backdrop.classList.add('open'));
+
+    (cancel || ok)?.focus();
+  };
+
+  const closeConfirm = () => {
+    if (!backdrop) return;
+
+    backdrop.classList.remove('open');
+    backdrop.setAttribute('aria-hidden','true');
+    document.body.classList.remove('modal-open');
+    pending = null;
+
+    // Wait for transition before hiding
+    if (closeTimer) clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      if (!backdrop.classList.contains('open')) {
+        backdrop.style.display = 'none';
+      }
+      closeTimer = null;
+    }, 200);
+  };
+
+  backdrop?.addEventListener('click', (e) => { if (e.target === backdrop) closeConfirm(); });
+  cancel?.addEventListener('click', closeConfirm);
+  ok?.addEventListener('click', () => { const fn = pending; closeConfirm(); if (typeof fn === 'function') fn(); });
+document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-confirm]');
+    if (!a) return;
+    e.preventDefault();
+    openConfirm(a.getAttribute('data-confirm'), () => { window.location.href = a.getAttribute('href'); });
+  });
+
+  document.addEventListener('submit', (e) => {
+    const f = e.target;
+    if (!f || !f.matches('form[data-confirm]')) return;
+    e.preventDefault();
+    openConfirm(f.getAttribute('data-confirm'), () => f.submit());
+  });
+
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeConfirm(); });
+})();
+</script>
+
+</body>
+</html>

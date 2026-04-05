@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}Trésorerie{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+
+  <div class="hero">
+    <div class="hero-row">
+      <div>
+        <h1 class="hero-title"><i class="fa-solid fa-building-columns"></i> Trésorerie</h1>
+        <div class="hero-subtitle">Comptes de caisse / banque et soldes.</div>
+      </div>
+
+      {# ✅ Création réservée au superuser #}
+      {% if user.is_superuser %}
+      <a href="{% url 'commercial:compte_create' %}" class="btn-add">
+        <i class="fa-solid fa-plus"></i> Nouveau compte
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th><i class="fa-solid fa-piggy-bank"></i> Compte</th>
+            {# ✅ Le solde initial ne s'affiche pas pour le comptable (non superuser) #}
+            {% if user.is_superuser %}
+              <th><i class="fa-solid fa-coins"></i> Solde initial</th>
+            {% endif %}
+            <th><i class="fa-solid fa-wallet"></i> Solde actuel</th>
+            <th><i class="fa-solid fa-toggle-on"></i> Actif</th>
+            {% if user.is_superuser %}
+              <th class="text-center"><i class="fa-solid fa-gears"></i> Actions</th>
+            {% endif %}
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for c in comptes %}
+          <tr>
+            <td>
+              <div class="cell-main">
+                <span class="avatar"><i class="fa-solid fa-building-columns"></i></span>
+                <div>
+                  <div class="cell-title">{{ c.nom }}</div>
+                </div>
+              </div>
+            </td>
+            {% if user.is_superuser %}
+              <td><strong>{{ c.solde_initial }} UM</strong></td>
+            {% endif %}
+            <td><strong>{{ c.solde_actuel }} UM</strong></td>
+            <td>
+              {% if c.actif %}
+                <span class="badge green">Actif</span>
+              {% else %}
+                <span class="badge gray">Inactif</span>
+              {% endif %}
+            </td>
+            {% if user.is_superuser %}
+            <td>
+              <div class="actions">
+                <a class="icon-btn edit" href="{% url 'commercial:compte_update' c.pk %}" title="Modifier">
+                  <i class="fa-solid fa-pen"></i>
+                </a>
+              </div>
+            </td>
+            {% endif %}
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="{% if user.is_superuser %}5{% else %}3{% endif %}" class="table-empty">
+              Aucun compte de trésorerie.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

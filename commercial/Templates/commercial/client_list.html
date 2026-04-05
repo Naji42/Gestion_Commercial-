@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}Clients{% endblock %}
+
+{% block content %}
+<div class="page-wrap">
+
+  <div class="hero">
+    <div class="hero-row">
+      <div>
+        <h1 class="hero-title"><i class="fa-solid fa-users"></i> Gestion des Clients</h1>
+        <div class="hero-subtitle">Recherchez, consultez et gérez vos clients.</div>
+      </div>
+
+      
+    </div>
+  </div>
+
+  <form method="GET" class="search-card">
+    <div class="search-input-wrap">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input
+        type="text"
+        name="q"
+        placeholder="Rechercher par raison sociale, ville ou email..."
+        class="search-input"
+        value="{{ request.GET.q|default_if_none:'' }}"
+      >
+    </div>
+
+    <button type="submit" class="btn-primary">
+      <i class="fa-solid fa-magnifying-glass"></i> Rechercher
+    </button>
+
+    {% if request.GET.q %}
+      <a href="{% url 'commercial:client_list' %}" class="btn-clear">
+        <i class="fa-solid fa-xmark"></i> Effacer
+      </a>
+    {% endif %}
+  </form>
+
+  <div class="table-card">
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th><i class="fa-solid fa-id-card"></i> Raison sociale</th>
+            <th><i class="fa-solid fa-envelope"></i> Email</th>
+            <th><i class="fa-solid fa-city"></i> Ville</th>
+            <th><i class="fa-solid fa-location-dot"></i> Adresse</th>
+            <th class="text-center"><i class="fa-solid fa-gears"></i> Actions</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for client in clients %}
+          <tr>
+            <td>
+              <div class="cell-main">
+                <span class="avatar"><i class="fa-solid fa-user"></i></span>
+                <div>
+                  <div class="cell-title">{{ client.raison_sociale }}</div>
+                  <div class="cell-subtitle">ID #{{ client.pk }}</div>
+                </div>
+              </div>
+            </td>
+            <td>{{ client.email|default:"—" }}</td>
+            <td>{{ client.ville|default:"—" }}</td>
+            <td>{{ client.adresse|default:"—" }}</td>
+            <td>
+              <div class="actions">
+                <a class="icon-btn info" href="{% url 'commercial:client_detail' client.pk %}" title="Voir">
+                  <i class="fa-solid fa-eye"></i>
+                </a>
+                {% if user.is_superuser or user.role == 'commercial' %}
+                  <a class="icon-btn edit" href="{% url 'commercial:client_update' client.pk %}" title="Modifier">
+                    <i class="fa-solid fa-pen"></i>
+                  </a>
+                  <a class="icon-btn delete" href="{% url 'commercial:client_delete' client.pk %}" title="Supprimer">
+                    <i class="fa-solid fa-trash"></i>
+                  </a>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5" class="table-empty">
+              Aucun client trouvé.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if is_paginated %}
+  <div class="pagination">
+    <div>
+      {% if page_obj.has_previous %}
+        <a class="page-pill" href="?q={{ request.GET.q|urlencode }}&page={{ page_obj.previous_page_number }}">← Précédent</a>
+      {% else %}
+        <span class="page-pill disabled">← Précédent</span>
+      {% endif %}
+    </div>
+
+    <div class="pages">
+      {% for num in page_obj.paginator.page_range %}
+        {% if num == page_obj.number %}
+          <span class="page-pill active">{{ num }}</span>
+        {% else %}
+          <a class="page-pill" href="?q={{ request.GET.q|urlencode }}&page={{ num }}">{{ num }}</a>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    <div>
+      {% if page_obj.has_next %}
+        <a class="page-pill" href="?q={{ request.GET.q|urlencode }}&page={{ page_obj.next_page_number }}">Suivant →</a>
+      {% else %}
+        <span class="page-pill disabled">Suivant →</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="page-info">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</div>
+  {% endif %}
+  {% if user.is_superuser or user.role == 'commercial' %}
+    <a href="{% url 'commercial:client_create' %}" class="btn-add">
+      <i class="fa-solid fa-plus"></i> Nouveau client
+    </a>
+  {% endif %}
+
+</div>
+{% endblock %}

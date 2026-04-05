@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+
+{% block title %}Facture {{ facture.numero }}{% endblock %}
+
+{% block content %}
+<div class="detail-wrap">
+
+  <div class="detail-hero">
+    <div class="row">
+      <div>
+        <h1><i class="fa-solid fa-file-invoice"></i> Facture {{ facture.numero }}</h1>
+        <p>
+          Vente — {{ facture.client.raison_sociale }}
+          — Émise le {{ facture.date_emission|date:"d/m/Y" }}
+        </p>
+      </div>
+
+      <div class="btn-row">
+        <a class="btn-secondary" href="{% url 'commercial:facture_list' %}">
+          <i class="fa-solid fa-arrow-left"></i> Retour
+        </a>
+        {% if user.is_superuser %}
+        <a class="btn-primary" href="{% url 'commercial:facture_update' facture.pk %}">
+          <i class="fa-solid fa-pen-to-square"></i> Modifier
+        </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span><i class="fa-solid fa-circle-info"></i> Informations</span>
+      {% if facture.statut == 'brouillon' %}
+        <span class="badge gray">Brouillon</span>
+      {% elif facture.statut == 'emise' %}
+        <span class="badge blue">Émise</span>
+      {% elif facture.statut == 'partielle' %}
+        <span class="badge yellow">Partielle</span>
+      {% elif facture.statut == 'payee' %}
+        <span class="badge green">Payée</span>
+      {% elif facture.statut == 'annulee' %}
+        <span class="badge red">Annulée</span>
+      {% else %}
+        <span class="badge gray">{{ facture.get_statut_display }}</span>
+      {% endif %}
+    </div>
+
+    <div class="card-body">
+      <div class="kv">
+        <div class="kv-row">
+          <div class="kv-key"><i class="fa-solid fa-tag"></i> Type</div>
+          <div class="kv-val">Vente</div>
+        </div>
+        <div class="kv-row">
+          <div class="kv-key"><i class="fa-solid fa-user"></i> Client</div>
+          <div class="kv-val">{{ facture.client.raison_sociale }}</div>
+        </div>
+
+        {% if facture.commande %}
+        <div class="kv-row">
+          <div class="kv-key"><i class="fa-solid fa-cart-shopping"></i> Commande</div>
+          <div class="kv-val">
+            #{{ facture.commande.id }}
+            | <a href="{% url 'commercial:commande_detail' facture.commande.id %}">Voir</a>
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="kv-row">
+          <div class="kv-key"><i class="fa-solid fa-calendar-days"></i> Date d'émission</div>
+          <div class="kv-val">{{ facture.date_emission|date:"d/m/Y" }}</div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span><i class="fa-solid fa-list"></i> Lignes</span>
+      <span class="badge gray">{{ facture.lignes.count }} ligne(s)</span>
+    </div>
+    <div class="card-body flush">
+      <div class="table-card table-flat">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Désignation</th>
+                <th>Quantité</th>
+                <th>Prix unitaire</th>
+                <th>TVA %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for l in facture.lignes.all %}
+              <tr>
+                <td>{{ l.designation }}</td>
+                <td>{{ l.quantite }}</td>
+                <td>{{ l.prix_unitaire }} UM</td>
+                <td>{{ l.tva_taux }}%</td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="4" class="table-empty">Aucune ligne.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="3" class="total-label">TOTAL HT</td>
+                <td class="text-right money">{{ facture.total_ht }} UM</td>
+              </tr>
+              <tr>
+                <td colspan="3" class="total-label">TOTAL TVA</td>
+                <td class="text-right money">{{ facture.total_tva }} UM</td>
+              </tr>
+              <tr>
+                <td colspan="3" class="total-label">TOTAL TTC</td>
+                <td class="text-right money">{{ facture.total_ttc }} UM</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span><i class="fa-solid fa-cash-register"></i> Paiements</span>
+      <span class="badge gray">{{ facture.paiements.count }} paiement(s)</span>
+    </div>
+    <div class="card-body flush">
+      <div class="table-card table-flat">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Compte</th>
+                <th>Mode</th>
+                <th>Montant</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in facture.paiements.all %}
+              <tr>
+                <td>{{ p.date_paiement|date:"d/m/Y" }}</td>
+                <td>{{ p.compte.nom }}</td>
+                <td>{{ p.get_mode_display }}</td>
+                <td><strong>{{ p.montant }} UM</strong></td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="4" class="table-empty">Aucun paiement lié à cette facture.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
